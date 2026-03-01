@@ -13,7 +13,9 @@
     "electron:dev": "concurrently -k \"npm run dev\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
     "electron:build": "npm run build && electron-builder build --win --publish never",
     "electron:build:mac": "npm run build && electron-builder build --mac --publish never",
-    "electron:build:linux": "npm run build && electron-builder build --linux --publish never"
+    "electron:build:linux": "npm run build && electron-builder build --linux --publish never",
+    "backend:install": "pip install -r backend/requirements.txt",
+    "backend:start": "python -m uvicorn backend.main:app --reload --port 8000"
   },
   "build": {
     "appId": "com.aicoder.app",

@@ -5,28 +5,10 @@ import {
     FiX, FiMonitor, FiCode, FiKey, FiUser, FiInfo,
     FiSun, FiMoon, FiEye, FiEyeOff, FiSave, FiLogOut
 } from 'react-icons/fi';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, getAppSettings } from '../utils/settings';
 
-const SETTINGS_KEY = 'ai_coder_settings';
+export { getAppSettings, DEFAULT_SETTINGS };
 
-function loadSettings() {
-    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; }
-}
-
-export const DEFAULT_SETTINGS = {
-    fontSize: 14,
-    tabSize: 4,
-    wordWrap: true,
-    minimap: false,
-    fontFamily: 'JetBrains Mono',
-    accentColor: '#6c63ff',
-    apiKey: '',
-    aiModel: 'gemini-1.5-flash',
-    aiTemp: 0.7,
-};
-
-export function getAppSettings() {
-    return { ...DEFAULT_SETTINGS, ...loadSettings() };
-}
 
 const FONT_FAMILIES = ['JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Courier New', 'monospace'];
 const ACCENT_COLORS = [
@@ -50,7 +32,7 @@ const NAV = [
 export default function SettingsModal({ onClose, onSettingsChange, onOpenProfile, apiKey, onApiKeyChange }) {
     const { theme, toggleTheme } = useTheme();
     const { user, logout } = useAuth();
-    const [section, setSection] = useState('appearance');
+    const [section, setSection] = useState('ai'); // default to AI so user sees provider choice
     const [saved, setSaved] = useState(false);
     const [showKey, setShowKey] = useState(false);
 
@@ -59,13 +41,14 @@ export default function SettingsModal({ onClose, onSettingsChange, onOpenProfile
     const update = (key, val) => setS(prev => ({ ...prev, [key]: val }));
 
     const save = () => {
-        const { apiKey: ak, ...rest } = s;
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(rest));
+        const { apiKey: ak, groqApiKey: gk, ...rest } = s;
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...rest, groqApiKey: gk }));
         onApiKeyChange(ak);
-        onSettingsChange({ ...rest, apiKey: ak });
+        onSettingsChange({ ...rest, apiKey: ak, groqApiKey: gk });
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);
     };
+
 
     // Live preview accent color
     useEffect(() => {
@@ -186,34 +169,95 @@ export default function SettingsModal({ onClose, onSettingsChange, onOpenProfile
                                 <h3 className="settings-section-title">AI Settings</h3>
 
                                 <div className="settings-row">
-                                    <label className="settings-label"><FiKey size={12} /> Gemini API Key</label>
-                                    <div className="api-key-input-wrap">
-                                        <input
-                                            type={showKey ? 'text' : 'password'}
-                                            className="api-key-input"
-                                            placeholder="AIza..."
-                                            value={s.apiKey}
-                                            onChange={e => update('apiKey', e.target.value)}
-                                            spellCheck={false}
-                                        />
-                                        <button className="eye-btn" onClick={() => setShowKey(v => !v)}>
-                                            {showKey ? <FiEyeOff size={13} /> : <FiEye size={13} />}
-                                        </button>
+                                    <label className="settings-label">AI Provider</label>
+                                    <div className="settings-radio-group">
+                                        {['gemini', 'groq', 'ollama'].map(p => (
+                                            <button key={p} className={`settings-radio ${s.aiProvider === p ? 'active' : ''}`}
+                                                onClick={() => update('aiProvider', p)}>
+                                                {p === 'gemini' ? '🌟 Gemini' : p === 'groq' ? '⚡ Groq' : '🏠 Ollama'}
+                                            </button>
+                                        ))}
                                     </div>
-                                    <p className="sidebar-hint">
-                                        Free key at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">aistudio.google.com</a>
-                                    </p>
                                 </div>
 
-                                <div className="settings-row">
-                                    <label className="settings-label">AI Model</label>
-                                    <select className="settings-select" value={s.aiModel}
-                                        onChange={e => update('aiModel', e.target.value)}>
-                                        <option value="gemini-1.5-flash">Gemini 1.5 Flash (Fast)</option>
-                                        <option value="gemini-1.5-pro">Gemini 1.5 Pro (Powerful)</option>
-                                        <option value="gemini-2.0-flash">Gemini 2.0 Flash (Latest)</option>
-                                    </select>
-                                </div>
+                                {s.aiProvider === 'gemini' && (
+                                    <div className="settings-row">
+                                        <label className="settings-label"><FiKey size={12} /> Gemini API Key</label>
+                                        <div className="api-key-input-wrap">
+                                            <input
+                                                type={showKey ? 'text' : 'password'}
+                                                className="api-key-input"
+                                                placeholder="AIza..."
+                                                value={s.apiKey}
+                                                onChange={e => update('apiKey', e.target.value)}
+                                                spellCheck={false}
+                                            />
+                                            <button className="eye-btn" onClick={() => setShowKey(v => !v)}>
+                                                {showKey ? <FiEyeOff size={13} /> : <FiEye size={13} />}
+                                            </button>
+                                        </div>
+                                        <p className="sidebar-hint">
+                                            Free key at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">aistudio.google.com</a>
+                                        </p>
+                                        <div className="settings-row">
+                                            <label className="settings-label">Model</label>
+                                            <select className="settings-select" value={s.aiModel}
+                                                onChange={e => update('aiModel', e.target.value)}>
+                                                <option value="gemini-1.5-flash">Gemini 1.5 Flash (Fast)</option>
+                                                <option value="gemini-1.5-pro">Gemini 1.5 Pro (Powerful)</option>
+                                                <option value="gemini-2.0-flash">Gemini 2.0 Flash (Latest)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {s.aiProvider === 'groq' && (
+                                    <div className="settings-row">
+                                        <label className="settings-label"><FiKey size={12} /> Groq API Key <span style={{ color: '#10b981', fontSize: '11px' }}>FREE</span></label>
+                                        <div className="api-key-input-wrap">
+                                            <input
+                                                type={showKey ? 'text' : 'password'}
+                                                className="api-key-input"
+                                                placeholder="gsk_..."
+                                                value={s.groqApiKey}
+                                                onChange={e => update('groqApiKey', e.target.value)}
+                                                spellCheck={false}
+                                            />
+                                            <button className="eye-btn" onClick={() => setShowKey(v => !v)}>
+                                                {showKey ? <FiEyeOff size={13} /> : <FiEye size={13} />}
+                                            </button>
+                                        </div>
+                                        <p className="sidebar-hint">
+                                            Free key (no card needed) at <a href="https://console.groq.com" target="_blank" rel="noreferrer">console.groq.com</a>
+                                        </p>
+                                        <div className="settings-row">
+                                            <label className="settings-label">Model</label>
+                                            <select className="settings-select" value={s.aiModel}
+                                                onChange={e => update('aiModel', e.target.value)}>
+                                                <option value="llama-3.1-8b-instant">Llama 3.1 8B (Fast)</option>
+                                                <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Powerful)</option>
+                                                <option value="mixtral-8x7b-32768">Mixtral 8x7B</option>
+                                                <option value="gemma2-9b-it">Gemma 2 9B</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {s.aiProvider === 'ollama' && (
+                                    <div className="settings-row">
+                                        <label className="settings-label">🏠 Ollama (Local AI — 100% Free)</label>
+                                        <input
+                                            type="text"
+                                            className="api-key-input"
+                                            placeholder="llama3.2"
+                                            value={s.ollamaModel}
+                                            onChange={e => update('ollamaModel', e.target.value)}
+                                        />
+                                        <p className="sidebar-hint">
+                                            Install <a href="https://ollama.com" target="_blank" rel="noreferrer">ollama.com</a>, then run: <code>ollama pull llama3.2</code>
+                                        </p>
+                                    </div>
+                                )}
 
                                 <div className="settings-row">
                                     <label className="settings-label">Temperature: {s.aiTemp}</label>

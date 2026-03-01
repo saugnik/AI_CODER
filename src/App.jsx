@@ -9,7 +9,9 @@ import ChatPanel from './components/ChatPanel';
 import OutputPanel from './components/OutputPanel';
 import LoginModal from './components/LoginModal';
 import ProfileModal from './components/ProfileModal';
-import SettingsModal, { getAppSettings } from './components/SettingsModal';
+import SettingsModal from './components/SettingsModal';
+import { getAppSettings } from './utils/settings';
+
 import { executeCode } from './api/client';
 import './App.css';
 
@@ -33,6 +35,9 @@ function AppInner() {
   const [activeFileName, setActiveFileName] = useState(null);
   const [activePanel, setActivePanel] = useState('explorer');
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('gemini_api_key') || appSettings.apiKey || '');
+  const [groqApiKey, setGroqApiKey] = useState(() =>
+    localStorage.getItem('groq_api_key') || import.meta.env.VITE_GROQ_API_KEY || appSettings.groqApiKey || ''
+  );
 
   const [showProfile, setShowProfile] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -42,9 +47,15 @@ function AppInner() {
     localStorage.setItem('gemini_api_key', key);
   };
 
+  const handleGroqKeyChange = (key) => {
+    setGroqApiKey(key);
+    localStorage.setItem('groq_api_key', key);
+  };
+
   const handleSettingsChange = (newSettings) => {
     setAppSettings(prev => ({ ...prev, ...newSettings }));
     if (newSettings.apiKey !== undefined) handleApiKeyChange(newSettings.apiKey);
+    if (newSettings.groqApiKey !== undefined) handleGroqKeyChange(newSettings.groqApiKey);
   };
 
   const handleLanguageChange = (lang) => {
@@ -75,12 +86,12 @@ function AppInner() {
       setOutput(res.output || '');
       setError(res.error || '');
     } catch (err) {
-      const msg = err.response?.data?.detail || err.message || 'Backend not connected. Start your backend at http://localhost:8000';
-      setError(`⚠️ ${msg}`);
+      setError(`⚠️ Could not run code: ${err.message || 'Network error. Please check your connection.'}`);
     } finally {
       setIsRunning(false);
     }
   };
+
 
   // Show splash while Firebase restores session
   if (loading) {
@@ -127,8 +138,11 @@ function AppInner() {
             code={code}
             language={language}
             apiKey={apiKey}
+            groqApiKey={groqApiKey}
             aiModel={appSettings.aiModel}
             aiTemp={appSettings.aiTemp}
+            aiProvider={appSettings.aiProvider || 'gemini'}
+            ollamaModel={appSettings.ollamaModel || 'llama3.2'}
           />
         </div>
 
